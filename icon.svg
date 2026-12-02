@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="寶貝老婆專屬超慢跑圖示">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFDCE8" />
+      <stop offset="50%" stop-color="#F49BB8" />
+      <stop offset="100%" stop-color="#9ACDF7" />
+    </linearGradient>
+    <linearGradient id="heartGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F4FAFF" />
+    </linearGradient>
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#587BA8" flood-opacity="0.26" />
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="124" fill="url(#bgGrad)" />
+  <circle cx="148" cy="126" r="76" fill="#FFFFFF" opacity="0.2" />
+  <circle cx="392" cy="396" r="96" fill="#FFFFFF" opacity="0.18" />
+  <path
+    d="M256 404C256 404 98 304 98 192C98 136 142 96 196 96C228 96 246 114 256 130C266 114 284 96 316 96C370 96 414 136 414 192C414 304 256 404 256 404Z"
+    fill="url(#heartGrad)"
+    filter="url(#softShadow)"
+  />
+  <path
+    d="M142 232H192L218 182L252 282L284 198L308 232H370"
+    fill="none"
+    stroke="#E8749A"
+    stroke-width="20"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="370" cy="232" r="10" fill="#66ACE8" />
+</svg>

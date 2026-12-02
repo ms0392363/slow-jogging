@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>寶貝老婆專屬超慢跑</title>
+  <meta name="description" content="專屬寶貝老婆的超慢跑節拍器、Apple Watch 室內步行同步助手、打卡月曆與按摩獎勵存摺" />
+  <meta name="theme-color" content="#E8749A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="寶貝超慢跑" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script defer src="./js/data.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/audio.js"></script>
+  <script defer src="./js/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./icon.svg" alt="超慢跑圖示" class="brand-icon" />
+        <div class="brand-text">
+          <h1 class="brand-title" id="headerBrandTitle">寶貝老婆專屬超慢跑</h1>
+          <p class="brand-sub" id="headerBrandSub">不酸不痛不硬不喘・每天一起微笑跑 💕</p>
+        </div>
+      </div>
+
+      <nav class="desktop-nav" aria-label="主導覽">
+        <button type="button" class="desktop-nav-btn active" data-tab="run">🏃‍♀️ 超慢跑</button>
+        <button type="button" class="desktop-nav-btn" data-tab="stretch">🧘‍♀️ 跑後伸展</button>
+        <button type="button" class="desktop-nav-btn" data-tab="records">📅 打卡紀錄</button>
+        <button type="button" class="desktop-nav-btn" data-tab="rewards">
+          💆‍♀️ 按摩存摺 <span class="nav-badge hidden" id="desktopRewardBadge">0</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="pill-action-btn" id="openWatchGuideBtn" title="Apple Watch 同步小撇步">
+          ⌚ <span class="hide-xs">手錶同步</span>
+        </button>
+        <button type="button" class="icon-btn" id="openSettingsBtn" aria-label="個人化設定" title="個人化設定">⚙️</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: 超慢跑 -->
+    <section class="tab-panel active" id="tab-run" aria-label="超慢跑節拍器">
+      <div class="run-grid">
+        <!-- Left Column -->
+        <div class="run-col">
+          <div class="quote-banner" id="quoteBanner">
+            <div class="quote-banner-left">
+              <div class="quote-avatar" aria-hidden="true">💌</div>
+              <div>
+                <div class="quote-label">專屬加油小語</div>
+                <p class="quote-text" id="quoteText"></p>
+              </div>
+            </div>
+            <button type="button" class="quote-refresh-btn" id="refreshQuoteBtn" title="換一句鼓勵的話" aria-label="換一句鼓勵的話">↻</button>
+          </div>
+
+          <div class="card metronome-card">
+            <div class="metronome-top-meta">
+              <span class="status-chip" id="runStatusChip">🌸 準備好就起跑</span>
+              <span class="wake-chip" id="wakeLockChip">☀️ 螢幕防休眠待命</span>
+            </div>
+
+            <div class="orb-stage">
+              <div class="rhythm-orb" id="rhythmOrb">
+                <div class="bpm-number" id="bpmDisplay">180</div>
+                <div class="bpm-unit">BPM 步頻</div>
+                <div class="visual-cue-pill" id="visualCuePill">左腳 👣</div>
+              </div>
+              <div class="beat-dots" id="beatDots" aria-label="節拍指示燈"></div>
+            </div>
+
+            <div class="bpm-adjust-row">
+              <button type="button" class="step-btn" data-bpm-delta="-5">-5</button>
+              <button type="button" class="step-btn" data-bpm-delta="-1">-1</button>
+              <button type="button" class="step-btn" data-bpm-delta="1">+1</button>
+              <button type="button" class="step-btn" data-bpm-delta="5">+5</button>
+            </div>
+
+            <div class="bpm-slider-wrap">
+              <input type="range" id="bpmSlider" class="bpm-slider" min="100" max="200" step="1" value="180" aria-label="調整 BPM 步頻" />
+              <div class="slider-labels">
+                <span>100 慢走暖身</span>
+                <span>180 經典超慢跑</span>
+                <span>200 快步頻</span>
+              </div>
+            </div>
+
+            <div class="quick-bpm-row" id="quickBpmRow"></div>
+
+            <div class="segment-live-bar hidden" id="segmentLiveBar">
+              <div class="segment-phase-row">
+                <span id="segmentPhaseName">🌸 暖身階段</span>
+                <span id="segmentPhaseRemain">剩餘 03:00</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="segmentProgressFill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="live-stats-strip">
+              <div class="live-stat-item">
+                <div class="live-stat-val" id="timerDisplay">00:00</div>
+                <div class="live-stat-label" id="timerSubLabel">已跑時間</div>
+              </div>
+              <div class="live-stat-item">
+                <div class="live-stat-val" id="stepsDisplay">0</div>
+                <div class="live-stat-label">預估步數</div>
+              </div>
+              <div class="live-stat-item">
+                <div class="live-stat-val" id="caloriesDisplay">0</div>
+                <div class="live-stat-label">預估大卡</div>
+              </div>
+            </div>
+
+            <div class="watch-sync-toggle-row">
+              <div class="watch-sync-label">
+                <span>⌚</span>
+                <span>起跑 3-2-1 同步 Apple Watch「室內步行」</span>
+              </div>
+              <label class="switch" aria-label="啟用 Apple Watch 同步倒數">
+                <input type="checkbox" id="watchSyncToggle" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="play-actions-row">
+              <button type="button" class="btn-primary" id="togglePlayBtn">▶ 開始超慢跑</button>
+              <button type="button" class="btn-secondary hidden" id="finishRunBtn">🏁 結束紀錄</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="run-col">
+          <!-- Mode & Timer Card -->
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">⏱️ 計時與課表模式</h2>
+              <span class="card-subtitle">自動記憶設定</span>
+            </div>
+
+            <div class="segmented-control" id="modeControl">
+              <button type="button" class="seg-btn active" data-mode="free">自由計時</button>
+              <button type="button" class="seg-btn" data-mode="countdown">倒數目標</button>
+              <button type="button" class="seg-btn" data-mode="segment">分段課表</button>
+            </div>
+
+            <div class="sub-panel hidden" id="countdownPanel">
+              <label class="field-label">選擇倒數目標時間（分鐘）</label>
+              <div class="quick-bpm-row" id="countdownPresetRow" style="justify-content: flex-start; margin-top: 4px;"></div>
+              <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+                <input type="number" id="countdownMinutesInput" class="input-num" min="1" max="120" value="20" style="width: 5.625rem;" />
+                <span class="card-subtitle">分鐘（時間到會溫柔提示並保留計時）</span>
+              </div>
+            </div>
+
+            <div class="sub-panel hidden" id="segmentPanel">
+              <label class="field-label" for="segmentTemplateSelect">選擇分段模板（到點自動平滑變速）</label>
+              <select id="segmentTemplateSelect" class="input-select"></select>
+              <div class="segment-grid">
+                <div class="segment-box">
+                  <div class="segment-box-title">🌸 暖身</div>
+                  <div class="segment-mini-row">
+                    <label>分鐘 <input type="number" id="segWarmMin" min="0" max="30" /></label>
+                    <label>BPM <input type="number" id="segWarmBpm" min="100" max="200" /></label>
+                  </div>
+                </div>
+                <div class="segment-box">
+                  <div class="segment-box-title">💖 主跑</div>
+                  <div class="segment-mini-row">
+                    <label>分鐘 <input type="number" id="segMainMin" min="1" max="90" /></label>
+                    <label>BPM <input type="number" id="segMainBpm" min="100" max="200" /></label>
+                  </div>
+                </div>
+                <div class="segment-box">
+                  <div class="segment-box-title">🌙 緩和</div>
+                  <div class="segment-mini-row">
+                    <label>分鐘 <input type="number" id="segCoolMin" min="0" max="30" /></label>
+                    <label>BPM <input type="number" id="segCoolBpm" min="100" max="200" /></label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sound & Beat Group Card -->
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">🎵 節拍音色與節奏</h2>
+              <span class="card-subtitle">久聽不刺耳</span>
+            </div>
+
+            <div class="sound-grid" id="soundList"></div>
+
+            <div class="control-row-split">
+              <div>
+                <div style="font-size: 0.8125rem; font-weight: 700;">一組幾拍</div>
+                <div class="card-subtitle">第 1 拍為輕重音區分</div>
+              </div>
+              <div class="beat-group-pills" id="beatGroupPills">
+                <button type="button" class="beat-pill" data-beats="2">2 拍</button>
+                <button type="button" class="beat-pill" data-beats="3">3 拍</button>
+                <button type="button" class="beat-pill" data-beats="4">4 拍</button>
+              </div>
+            </div>
+
+            <div class="control-row-split">
+              <div style="font-size: 0.8125rem; font-weight: 700;">第 1 拍重音提示</div>
+              <label class="switch" aria-label="第 1 拍重音">
+                <input type="checkbox" id="accentToggle" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="control-row-split">
+              <label for="visualCueSelect" style="font-size: 0.8125rem; font-weight: 700;">視覺節奏提醒</label>
+              <select id="visualCueSelect" class="input-select" style="width: auto; min-width: 9.5rem;">
+                <option value="foot">左／右腳落地</option>
+                <option value="breath">吸氣／吐氣節奏</option>
+                <option value="none">關閉文字提示</option>
+              </select>
+            </div>
+
+            <div class="control-row-split" style="padding-bottom: 0;">
+              <label for="volumeSlider" style="font-size: 0.8125rem; font-weight: 700;">音量 <span id="volumeValue" style="color: var(--rose-600);">85%</span></label>
+              <input type="range" id="volumeSlider" min="0" max="100" value="85" style="width: 55%; accent-color: var(--rose-500);" />
+            </div>
+          </div>
+
+          <!-- Memory Presets Card -->
+          <div class="card">
+            <div class="card-title-row">
+              <h2 class="card-title">💾 我的節奏記憶組</h2>
+              <span class="card-subtitle">一鍵切換常用組合</span>
+            </div>
+            <div class="preset-list" id="presetList"></div>
+            <div class="preset-save-row">
+              <input type="text" id="presetNameInput" class="input-text" maxlength="20" placeholder="例如：邊追劇 172 拍" />
+              <button type="button" class="btn-secondary btn-sm" id="savePresetBtn" style="flex-shrink: 0;">＋ 存成記憶</button>
+            </div>
+          </div>
+
+          <!-- Posture Tips Card -->
+          <div class="card">
+            <button type="button" class="tips-toggle-btn" id="toggleTipsBtn" aria-expanded="false">
+              <span>✨ 超慢跑微笑四口訣（保護膝蓋必看）</span>
+              <span id="tipsChevron">展開 ▾</span>
+            </button>
+            <div class="tips-list hidden" id="tipsList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 跑後伸展 -->
+    <section class="tab-panel" id="tab-stretch" aria-label="跑後三分鐘溫和伸展">
+      <div class="stretch-layout">
+        <div class="card stretch-hero">
+          <div class="card-title-row" style="justify-content: center;">
+            <h2 class="card-title">🧘‍♀️ 跑後 3 分鐘溫和伸展</h2>
+          </div>
+          <p class="card-subtitle" id="stretchProgressText">步驟 1 / 6・防小腿緊繃好線條</p>
+
+          <div class="stretch-svg-box" id="stretchSvgBox"></div>
+
+          <h3 id="stretchTitle" style="margin: 8px 0 4px; font-size: 1.1875rem;">左小腿牆邊舒展</h3>
+          <span class="badge-pill" id="stretchSideBadge">左腳在後</span>
+
+          <div class="stretch-countdown-ring" id="stretchSecondsDisplay">00:30</div>
+          <p id="stretchTipText" style="font-size: 0.84375rem; color: var(--text-sub); max-width: 23.75rem; margin: 0 auto 16px;"></p>
+
+          <div class="play-actions-row" style="max-width: 22.5rem; margin: 0 auto;">
+            <button type="button" class="btn-primary" id="stretchPlayBtn">▶ 開始伸展</button>
+            <button type="button" class="btn-secondary" id="stretchNextBtn">下一個 ⏭</button>
+            <button type="button" class="btn-ghost" id="stretchResetBtn" title="重新開始">↺</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">🌸 全部 6 個舒緩動作</h2>
+            <span class="card-subtitle">每個 30 秒</span>
+          </div>
+          <div class="stretch-step-list" id="stretchStepList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 打卡紀錄 -->
+    <section class="tab-panel" id="tab-records" aria-label="打卡月曆與跑步紀錄">
+      <div class="stats-summary-grid" id="statsSummaryGrid"></div>
+
+      <div class="records-grid">
+        <div class="card">
+          <div class="calendar-header">
+            <button type="button" class="icon-btn" id="calPrevBtn" aria-label="上個月">‹</button>
+            <div class="calendar-month-title" id="calendarTitle">2026年 12月</div>
+            <button type="button" class="icon-btn" id="calNextBtn" aria-label="下個月">›</button>
+          </div>
+          <div class="calendar-weekdays">
+            <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+          </div>
+          <div class="calendar-days" id="calendarDays"></div>
+          <div id="selectedDayBanner" style="margin-top: 12px; font-size: 0.78125rem; color: var(--rose-600); font-weight: 600;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h2 class="card-title">📝 跑步紀錄簿</h2>
+            <button type="button" class="btn-ghost btn-sm hidden" id="clearDayFilterBtn">顯示全部</button>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 按摩存摺 -->
+    <section class="tab-panel" id="tab-rewards" aria-label="專屬按摩獎勵存摺">
+      <div class="passbook-hero">
+        <div class="card-title-row" style="margin-bottom: 6px;">
+          <h2 class="card-title">💆‍♀️ 寶貝老婆專屬按摩存摺</h2>
+          <span class="badge-pill" id="passbookTotalRunsBadge">已累積 0 次</span>
+        </div>
+        <p style="margin: 0; font-size: 0.8125rem; color: var(--text-sub);">
+          每完成 <strong>5 次</strong> 超慢跑就集滿 1 張「隨時召喚！男友專屬 15 分鐘部位任選按摩券」，還有里程碑深度按摩券可以解鎖喔 💕
+        </p>
+
+        <div class="stamp-slots" id="stampSlots"></div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+          <div id="stampStatusText" style="font-size: 0.84375rem; font-weight: 700; color: var(--rose-600);"></div>
+          <button type="button" class="btn-primary btn-sm hidden" id="redeemStampCouponBtn" style="flex: 0 0 auto;">
+            🎁 立即兌換 15 分鐘按摩券
+          </button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-title-row">
+          <h2 class="card-title">🎟️ 里程碑專屬按摩券</h2>
+          <span class="card-subtitle">累積次數自動解鎖</span>
+        </div>
+        <div class="tickets-grid" id="milestoneTicketsGrid"></div>
+      </div>
+
+      <div class="card" style="margin-bottom: 16px;">
+        <div class="card-title-row">
+          <h2 class="card-title">✨ 新增客製按摩券</h2>
+          <span class="card-subtitle">老公幫妳加碼</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px;">
+          <input type="text" id="customRewardTitle" class="input-text" placeholder="例如：睡前熱敷＋腳底按摩" maxlength="26" />
+          <input type="text" id="customRewardDuration" class="input-text" placeholder="時長（如：20 分鐘）" maxlength="14" />
+          <input type="number" id="customRewardTarget" class="input-num" min="1" max="200" placeholder="目標次數（如 10）" />
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="addCustomRewardBtn">＋ 加入按摩存摺</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">📜 已兌換按摩紀錄</h2>
+        </div>
+        <div class="history-list" id="redeemedHistoryList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="手機版主導覽">
+    <button type="button" class="mobile-nav-btn active" data-tab="run">
+      <span class="nav-icon">🏃‍♀️</span>
+      <span>超慢跑</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="stretch">
+      <span class="nav-icon">🧘‍♀️</span>
+      <span>伸展</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="records">
+      <span class="nav-icon">📅</span>
+      <span>打卡紀錄</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="rewards">
+      <span class="nav-icon">💆‍♀️</span>
+      <span>按摩存摺</span>
+      <span class="nav-badge hidden" id="mobileRewardBadge">0</span>
+    </button>
+  </nav>
+
+  <!-- Apple Watch 3-2-1 Sync Overlay -->
+  <div class="sync-overlay hidden" id="watchSyncOverlay" role="dialog" aria-modal="true" aria-label="Apple Watch 同步起跑倒數">
+    <div class="sync-card">
+      <div style="font-size: 2rem;">⌚💗</div>
+      <h2 style="margin: 6px 0 4px; font-size: 1.125rem;">準備與 Apple Watch 同步起跑！</h2>
+      <p style="margin: 0; font-size: 0.8125rem; color: var(--text-sub);">
+        請在手錶點選「體能訓練 → <strong>室內步行</strong>」，倒數結束就一起同時開跑～
+      </p>
+      <div class="sync-count-num" id="syncCountNum">3</div>
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <button type="button" class="btn-primary" id="skipWatchSyncBtn">跳過倒數，現在直接開始 ▶</button>
+        <button type="button" class="btn-ghost" id="cancelWatchSyncBtn">先等一下，取消起跑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Completion Modal -->
+  <div class="modal-backdrop hidden" id="completionModal" role="dialog" aria-modal="true" aria-label="完成超慢跑紀錄">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title">🎉 太棒了！完成超慢跑</h2>
+        <button type="button" class="modal-close-btn" id="closeCompletionModalBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body-stack">
+        <div class="quote-banner" style="padding: 12px 14px;">
+          <div class="quote-banner-left">
+            <div class="quote-avatar">💖</div>
+            <p class="quote-text" id="completionQuoteText"></p>
+          </div>
+        </div>
+
+        <div class="live-stats-strip" style="margin-bottom: 0;">
+          <div class="live-stat-item">
+            <div class="live-stat-val" id="summaryDuration">00:00</div>
+            <div class="live-stat-label">運動時長</div>
+          </div>
+          <div class="live-stat-item">
+            <div class="live-stat-val" id="summarySteps">0</div>
+            <div class="live-stat-label">總步數</div>
+          </div>
+          <div class="live-stat-item">
+            <div class="live-stat-val" id="summaryBpm">180</div>
+            <div class="live-stat-label">平均 BPM</div>
+          </div>
+        </div>
+
+        <div class="sub-panel">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+            <span style="font-size: 0.8125rem; font-weight: 700;">⌚ 補登 Apple Watch「室內步行」數據（選填）</span>
+          </div>
+          <div class="watch-input-grid">
+            <div>
+              <label class="field-label" for="watchCalInput">活動大卡 (kcal)</label>
+              <input type="number" id="watchCalInput" class="input-num" min="0" max="2000" placeholder="例如 145" />
+            </div>
+            <div>
+              <label class="field-label" for="watchHrInput">平均心率 (bpm)</label>
+              <input type="number" id="watchHrInput" class="input-num" min="40" max="220" placeholder="例如 126" />
+            </div>
+            <div>
+              <label class="field-label" for="watchDistInput">距離 (km)</label>
+              <input type="number" id="watchDistInput" class="input-num" min="0" max="50" step="0.01" placeholder="例如 2.1" />
+            </div>
+          </div>
+          <div class="zone2-feedback hidden" id="zone2LiveFeedback"></div>
+          <div class="card-subtitle" id="zone2HintRange" style="margin-top: 6px;"></div>
+        </div>
+
+        <div>
+          <label class="field-label">跑完心情怎麼樣？</label>
+          <div class="mood-row" id="moodPicker"></div>
+        </div>
+
+        <div>
+          <label class="field-label" for="runNoteInput">小筆記（選填，例如追了哪部劇）</label>
+          <input type="text" id="runNoteInput" class="input-text" maxlength="60" placeholder="今天邊看劇邊跑完全不累～" />
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <button type="button" class="btn-primary" id="saveAndStretchBtn">儲存紀錄並去 3 分鐘伸展 🧘‍♀️</button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn-secondary" id="saveRunBtn" style="flex: 1;">只儲存這次紀錄 💖</button>
+            <button type="button" class="btn-ghost" id="discardRunBtn">不儲存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Apple Watch Sync Guide Modal -->
+  <div class="modal-backdrop hidden" id="watchGuideModal" role="dialog" aria-modal="true" aria-label="Apple Watch 室內步行同步小撇步">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title">⌚ Apple Watch「室內步行」同步小撇步</h2>
+        <button type="button" class="modal-close-btn" id="closeWatchGuideBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body-stack">
+        <div class="guide-step">
+          <h4>1. 為什麼超慢跑用 Apple Watch「室內步行」最準？</h4>
+          <p>超慢跑多在客廳或跑步機進行、步幅小又溫和。「室內步行」不會因為沒有戶外 GPS 移動而低估步數與活動圓圈，能忠實記錄心率與 Zone 2 燃脂時間。</p>
+        </div>
+
+        <div class="guide-step">
+          <h4>2. 本站 3-2-1 同步起跑 ＋ 跑後紀錄</h4>
+          <p>開啟起跑框的「⌚ 同步起跑」後，按下開始會出現 3-2-1 預備提示音，剛好同步點下手錶「體能訓練 → 室內步行」。跑完再把螢幕上的活動大卡與平均心率輸入，就會自動幫妳判斷是不是黃金微笑燃脂區間（Zone 2）！</p>
+        </div>
+
+        <div class="guide-step">
+          <h4>3. iPhone「捷徑」自動化小魔法（超方便！）</h4>
+          <ol>
+            <li>打開 iPhone 內建的 <strong>「捷徑 (Shortcuts)」</strong> App → 點下方「自動化」→ 右上角「＋」。</li>
+            <li>選擇 <strong>「Apple Watch 體能訓練」</strong> → 選「當開始任何體能訓練（或室內步行）」。</li>
+            <li>動作選 <strong>「打開 URL」</strong>（貼上本網站網址），下次手錶一按開始，手機就會自動跳出節拍器！</li>
+          </ol>
+        </div>
+
+        <div class="guide-step">
+          <h4>4. 加到 iPhone 主畫面，像專屬 App 一樣好用</h4>
+          <p>用 Safari 打開本網站 → 點底部中間「分享 ⎋」按鈕 → 選 <strong>「加入主畫面」</strong>，就會有粉嫩愛心小圖示直接出現在桌面喔 💕</p>
+        </div>
+
+        <button type="button" class="btn-primary" id="okWatchGuideBtn">太讚了，我知道囉 💖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Massage Redemption Modal -->
+  <div class="modal-backdrop hidden" id="redeemModal" role="dialog" aria-modal="true" aria-label="按摩券兌換成功">
+    <div class="modal-dialog" style="text-align: center;">
+      <div class="modal-header">
+        <h2 class="modal-title">💆‍♀️ 專屬按摩券已生效！</h2>
+        <button type="button" class="modal-close-btn" id="closeRedeemModalBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body-stack">
+        <div class="massage-ticket unlocked" style="text-align: center; padding: 22px 18px;">
+          <div style="font-size: 2.25rem;">🎟️💕</div>
+          <h3 id="redeemedTicketTitle" style="margin: 6px 0 4px; font-size: 1.125rem; color: var(--rose-600);"></h3>
+          <p id="redeemedTicketDesc" style="margin: 0; font-size: 0.8125rem; color: var(--text-sub);"></p>
+          <div id="redeemedTicketTime" style="margin-top: 10px; font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-num);"></div>
+        </div>
+        <p style="margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--rose-600);">
+          快截圖傳給老公預約按摩服務 💌
+        </p>
+        <button type="button" class="btn-primary" id="okRedeemModalBtn">收下幸福按摩券 💖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-label="個人化與男友語錄設定">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title">⚙️ 專屬設定與語錄編輯</h2>
+        <button type="button" class="modal-close-btn" id="closeSettingsBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body-stack">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label class="field-label" for="setNickname">專屬暱稱</label>
+            <input type="text" id="setNickname" class="input-text" maxlength="16" />
+          </div>
+          <div>
+            <label class="field-label" for="setWeeklyGoal">每週目標次數</label>
+            <input type="number" id="setWeeklyGoal" class="input-num" min="1" max="7" />
+          </div>
+          <div>
+            <label class="field-label" for="setWeight">體重 (kg，算熱量用)</label>
+            <input type="number" id="setWeight" class="input-num" min="30" max="150" />
+          </div>
+          <div>
+            <label class="field-label" for="setAge">年齡 (算 Zone 2 心率)</label>
+            <input type="number" id="setAge" class="input-num" min="15" max="85" />
+          </div>
+        </div>
+
+        <div class="control-row-split">
+          <span style="font-size: 0.84375rem; font-weight: 600;">顯示專屬加油語錄</span>
+          <label class="switch">
+            <input type="checkbox" id="setShowQuotes" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="control-row-split">
+          <span style="font-size: 0.84375rem; font-weight: 600;">跑步時保持螢幕恆亮</span>
+          <label class="switch">
+            <input type="checkbox" id="setWakeLock" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div>
+          <label class="field-label" for="setBannerQuotes">自訂開頭鼓勵語錄（每行一句，留空則用預設暖心文案）</label>
+          <textarea id="setBannerQuotes" class="input-textarea" rows="3" placeholder="寶貝老婆今天也要開心微笑跑喔 💖"></textarea>
+        </div>
+
+        <div>
+          <label class="field-label" for="setCompletionQuote">自訂完跑祝賀小語（留空則用預設）</label>
+          <input type="text" id="setCompletionQuote" class="input-text" maxlength="100" placeholder="跑完記得找老公領取按摩服務喔 💆‍♀️" />
+        </div>
+
+        <div class="sub-panel">
+          <div style="font-size: 0.8125rem; font-weight: 700; margin-bottom: 6px;">📦 資料備份與跨裝置移轉（手機 ↔ 電腦）</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button type="button" class="btn-secondary btn-sm" id="exportJsonBtn">匯出備份檔 (.json)</button>
+            <label class="btn-ghost btn-sm" style="cursor: pointer;">
+              匯入備份檔
+              <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary" id="saveSettingsBtn">儲存所有設定 💖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "寶貝老婆專屬超慢跑",
+  "short_name": "寶貝超慢跑",
+  "description": "專屬寶貝老婆的超慢跑節拍器、Apple Watch 室內步行同步助手、打卡月曆與按摩獎勵存摺",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFF7F9",
+  "theme_color": "#E8749A",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
