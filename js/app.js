@@ -48,6 +48,11 @@
   // Toast timer
   var toastTimer = null;
 
+  // Runner sprite & animation state
+  var currentFoot = 'left'; // 'left' | 'right'
+  var runnerImageCache = {};
+  var badgePulseTimeoutId = null;
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -163,6 +168,264 @@
     $('quoteText').textContent = personalizeText(pool[currentBannerQuoteIdx]);
   }
 
+  // ==================== Runner Character & BPM Physics ====================
+  function preloadImage(src) {
+    if (!src || runnerImageCache[src]) return;
+    var img = new Image();
+    img.src = src;
+    runnerImageCache[src] = img;
+  }
+
+  function applyRunnerBpmPhysics(bpm) {
+    var stage = $('runnerStage');
+    if (!stage) return;
+    var safeBpm = Storage.clamp(bpm, 100, 200);
+    var t = (safeBpm - 100) / 100;
+    var beatMs = Math.round(60000 / safeBpm);
+
+    stage.style.setProperty('--beat-ms', beatMs + 'ms');
+    stage.style.setProperty('--bounce-y', (-4 - t * 9).toFixed(2) + 'px');
+    stage.style.setProperty('--tilt-deg', (1.2 + t * 2.0).toFixed(2) + 'deg');
+    stage.style.setProperty('--squash-y', (0.975 - t * 0.03).toFixed(3));
+    stage.style.setProperty('--stretch-y', (1.015 + t * 0.023).toFixed(3));
+    stage.style.setProperty('--energy-opacity', (0.25 + t * 0.6).toFixed(2));
+
+    var tempoTier = safeBpm <= 145 ? 'slow' : safeBpm >= 185 ? 'fast' : 'classic';
+    stage.setAttribute('data-tempo', tempoTier);
+
+    var zoneChip = $('bpmZoneChip');
+    if (zoneChip) {
+      if (tempoTier === 'slow') {
+        zoneChip.textContent = '🐢 慢走暖身';
+      } else if (tempoTier === 'fast') {
+        zoneChip.textContent = '⚡ 活力快步頻';
+      } else {
+        zoneChip.textContent = '🌸 微笑超慢跑';
+      }
+    }
+  }
+
+  function getValidRunnerStyle(styleId) {
+    var styles = DATA.RUNNER_STYLES || [];
+    var found = styles.find(function (s) {
+      return s.id === styleId;
+    });
+    if (found) return found.id;
+    return styles[0] ? styles[0].id : 'real';
+  }
+
+  function renderRunnerStyleToggle(activeStyleId) {
+    var styleToggle = $('runnerStyleToggle');
+    if (!styleToggle) return;
+    var styles = DATA.RUNNER_STYLES || [];
+    if (styleToggle.children.length !== styles.length) {
+      styleToggle.innerHTML = '';
+      styles.forEach(function (style) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'style-toggle-btn';
+        btn.setAttribute('data-style', style.id);
+        btn.textContent = style.icon + ' ' + style.label;
+        btn.addEventListener('click', function () {
+          setRunnerStyle(style.id);
+        });
+        styleToggle.appendChild(btn);
+      });
+    }
+    styleToggle.querySelectorAll('.style-toggle-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-style') === activeStyleId);
+    });
+  }
+
+  function renderRunnerThumbs() {
+    var strip = $('runnerThumbStrip');
+    if (!strip) return;
+    var photos = DATA.RUNNER_PHOTOS || [];
+    var styleId = getValidRunnerStyle(state.settings.runnerStyle);
+    var activeIdx = Storage.clamp(state.settings.runnerPhotoIndex, 0, Math.max(0, photos.length - 1));
+
+    if (strip.children.length !== photos.length) {
+      strip.innerHTML = '';
+      photos.forEach(function (photo, idx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'runner-thumb-btn';
+        btn.setAttribute('data-photo-idx', String(idx));
+        btn.setAttribute('role', 'listitem');
+        btn.setAttribute('title', photo.name + '（點擊切換）');
+        btn.setAttribute('aria-label', '切換為' + photo.name);
+
+        var img = document.createElement('img');
+        img.alt = photo.name;
+        img.draggable = false;
+
+        var badge = document.createElement('span');
+        badge.className = 'runner-thumb-num';
+        badge.textContent = String(idx + 1);
+
+        btn.appendChild(img);
+        btn.appendChild(badge);
+        btn.addEventListener('click', function () {
+          setRunnerPhoto(idx);
+        });
+        strip.appendChild(btn);
+      });
+    }
+
+    for (var i = 0; i < photos.length; i++) {
+      var item = strip.children[i];
+      var asset = photos[i][styleId] || photos[i].real;
+      var thumbImg = item.querySelector('img');
+      if (thumbImg && thumbImg.getAttribute('src') !== asset.thumb) {
+        thumbImg.setAttribute('src', asset.thumb);
+      }
+      var isActive = i === activeIdx;
+      item.classList.toggle('active', isActive);
+      item.setAttribute('aria-pressed', String(isActive));
+    }
+  }
+
+  function renderRunnerCharacter(scrollThumbIntoView) {
+    var photos = DATA.RUNNER_PHOTOS || [];
+    if (photos.length === 0) return;
+
+    var idx = Storage.clamp(state.settings.runnerPhotoIndex, 0, photos.length - 1);
+    var styleId = getValidRunnerStyle(state.settings.runnerStyle);
+    var photo = photos[idx];
+    var asset = photo[styleId] || photo.real;
+    var effectiveStyle = photo[styleId] ? styleId : 'real';
+
+    preloadImage(asset.left);
+    preloadImage(asset.right);
+    var nextPhoto = photos[(idx + 1) % photos.length];
+    if (nextPhoto && nextPhoto[effectiveStyle]) {
+      preloadImage(nextPhoto[effectiveStyle].left);
+      preloadImage(nextPhoto[effectiveStyle].right);
+    }
+
+    var stage = $('runnerStage');
+    if (stage) {
+      stage.setAttribute('data-style', effectiveStyle);
+    }
+
+    var imgLeft = $('runnerImgLeft');
+    var imgRight = $('runnerImgRight');
+    if (imgLeft && imgLeft.getAttribute('src') !== asset.left) {
+      imgLeft.setAttribute('src', asset.left);
+    }
+    if (imgRight && imgRight.getAttribute('src') !== asset.right) {
+      imgRight.setAttribute('src', asset.right);
+    }
+
+    var counter = $('runnerPhotoCounter');
+    if (counter) {
+      counter.textContent = (idx + 1) + ' / ' + photos.length;
+    }
+
+    renderRunnerStyleToggle(effectiveStyle);
+    renderRunnerThumbs();
+
+    if (scrollThumbIntoView) {
+      var strip = $('runnerThumbStrip');
+      var activeBtn = strip && strip.children[idx];
+      if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    }
+  }
+
+  function setRunnerPhoto(idx) {
+    var photos = DATA.RUNNER_PHOTOS || [];
+    if (photos.length === 0) return;
+    var wrapped = ((idx % photos.length) + photos.length) % photos.length;
+    state.settings.runnerPhotoIndex = wrapped;
+    persistState();
+    renderRunnerCharacter(true);
+  }
+
+  function setRunnerStyle(styleId) {
+    var valid = getValidRunnerStyle(styleId);
+    if (valid === state.settings.runnerStyle) return;
+    state.settings.runnerStyle = valid;
+    persistState();
+    renderRunnerCharacter(false);
+    var styleMeta = (DATA.RUNNER_STYLES || []).find(function (s) {
+      return s.id === valid;
+    });
+    if (styleMeta) {
+      showToast('已切換為「' + styleMeta.label + '」' + styleMeta.icon, 2000);
+    }
+  }
+
+  function spawnStageParticle(foot) {
+    var layer = $('stageParticles');
+    if (!layer) return;
+    while (layer.children.length >= 6) {
+      layer.removeChild(layer.firstChild);
+    }
+    var icons = state.settings.runnerStyle === 'ghibli' ? ['✨', '🍃', '🌸', '💛'] : ['💕', '✨', '🌸', '💗'];
+    var el = document.createElement('span');
+    el.className = 'stage-particle';
+    el.textContent = icons[Math.floor(Math.random() * icons.length)];
+    var baseLeft = foot === 'left' ? 35 : 65;
+    var jitter = Math.round((Math.random() - 0.5) * 14);
+    el.style.left = (baseLeft + jitter) + '%';
+    el.style.top = (44 + Math.round(Math.random() * 14)) + '%';
+    layer.appendChild(el);
+    global.setTimeout(function () {
+      if (el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    }, 920);
+  }
+
+  function triggerRunnerStep(foot, isAccent) {
+    var stage = $('runnerStage');
+    var body = $('runnerBody');
+    var shadow = $('runnerShadow');
+    var imgLeft = $('runnerImgLeft');
+    var imgRight = $('runnerImgRight');
+    var ripple = $(foot === 'left' ? 'matRippleLeft' : 'matRippleRight');
+    var badge = $('stageBpmBadge');
+
+    if (stage) {
+      stage.setAttribute('data-foot', foot);
+    }
+    if (imgLeft && imgRight) {
+      imgLeft.classList.toggle('is-active', foot === 'left');
+      imgRight.classList.toggle('is-active', foot === 'right');
+    }
+
+    if (body) {
+      body.classList.remove('step-left', 'step-right');
+      void body.offsetWidth;
+      body.classList.add(foot === 'left' ? 'step-left' : 'step-right');
+    }
+    if (shadow) {
+      shadow.classList.remove('step-left', 'step-right');
+      void shadow.offsetWidth;
+      shadow.classList.add(foot === 'left' ? 'step-left' : 'step-right');
+    }
+    if (ripple) {
+      ripple.classList.remove('ripple-active');
+      void ripple.offsetWidth;
+      ripple.classList.add('ripple-active');
+    }
+    if (badge) {
+      badge.classList.remove('beat-pulse', 'beat-accent');
+      void badge.offsetWidth;
+      badge.classList.add(isAccent ? 'beat-accent' : 'beat-pulse');
+      if (badgePulseTimeoutId) global.clearTimeout(badgePulseTimeoutId);
+      badgePulseTimeoutId = global.setTimeout(function () {
+        badge.classList.remove('beat-pulse', 'beat-accent');
+      }, 110);
+    }
+
+    if (isAccent || (state.metronome.bpm >= 185 && foot === 'left')) {
+      spawnStageParticle(foot);
+    }
+  }
+
   // ==================== Metronome & Controls ====================
   function renderBeatDots(activeBeatIdx) {
     var container = $('beatDots');
@@ -180,7 +443,7 @@
     }
   }
 
-  function updateVisualCue(beatIdx) {
+  function updateVisualCue(beatIdx, foot) {
     var pill = $('visualCuePill');
     var mode = state.settings.visualCueMode || 'foot';
     if (mode === 'none') {
@@ -189,7 +452,8 @@
     }
     pill.style.visibility = 'visible';
     if (mode === 'foot') {
-      pill.textContent = beatIdx % 2 === 0 ? '左腳 👣' : '右腳 👣';
+      var activeFoot = foot || currentFoot;
+      pill.textContent = activeFoot === 'left' ? '左腳 👣' : '右腳 👣';
     } else if (mode === 'breath') {
       var half = Math.ceil(state.metronome.beatsPerGroup / 2);
       pill.textContent = beatIdx < half ? '吸氣 🌸' : '吐氣 💨';
@@ -200,6 +464,7 @@
     var bpm = state.metronome.bpm;
     $('bpmDisplay').textContent = bpm;
     $('bpmSlider').value = bpm;
+    applyRunnerBpmPhysics(bpm);
 
     var quickRow = $('quickBpmRow');
     quickRow.innerHTML = '';
@@ -542,17 +807,10 @@
     bpmSampleSum += state.metronome.bpm;
     bpmSampleCount += 1;
 
+    currentFoot = currentFoot === 'left' ? 'right' : 'left';
     renderBeatDots(beatIdx);
-    updateVisualCue(beatIdx);
-
-    var orb = $('rhythmOrb');
-    orb.classList.remove('beat-pulse', 'beat-accent');
-    // Force reflow for crisp pulse
-    void orb.offsetWidth;
-    orb.classList.add(isAccent && state.metronome.accentBeat1 ? 'beat-accent' : 'beat-pulse');
-    global.setTimeout(function () {
-      orb.classList.remove('beat-pulse', 'beat-accent');
-    }, 110);
+    updateVisualCue(beatIdx, currentFoot);
+    triggerRunnerStep(currentFoot, isAccent && state.metronome.accentBeat1);
 
     $('stepsDisplay').textContent = sessionSteps.toLocaleString();
   }
@@ -623,6 +881,7 @@
 
     runStatus = 'running';
     lastTickAt = Date.now();
+    if ($('runnerStage')) $('runnerStage').classList.add('is-running');
     if (timerInterval) global.clearInterval(timerInterval);
     timerInterval = global.setInterval(tickWorkoutTimer, 250);
 
@@ -644,6 +903,7 @@
     if (runStatus !== 'running') return;
     tickWorkoutTimer();
     runStatus = 'paused';
+    if ($('runnerStage')) $('runnerStage').classList.remove('is-running');
     if (timerInterval) {
       global.clearInterval(timerInterval);
       timerInterval = null;
@@ -696,6 +956,15 @@
 
   function resetRunSession() {
     runStatus = 'idle';
+    currentFoot = 'left';
+    if ($('runnerStage')) {
+      $('runnerStage').classList.remove('is-running');
+      $('runnerStage').setAttribute('data-foot', 'left');
+    }
+    if ($('runnerBody')) $('runnerBody').classList.remove('step-left', 'step-right');
+    if ($('runnerShadow')) $('runnerShadow').classList.remove('step-left', 'step-right');
+    if ($('runnerImgLeft')) $('runnerImgLeft').classList.add('is-active');
+    if ($('runnerImgRight')) $('runnerImgRight').classList.remove('is-active');
     if (timerInterval) {
       global.clearInterval(timerInterval);
       timerInterval = null;
@@ -1308,6 +1577,40 @@
       renderQuoteBanner();
     });
 
+    // Runner photo switcher & tap preview (style toggle buttons bind dynamically in renderRunnerStyleToggle)
+    $('runnerPrevBtn').addEventListener('click', function () {
+      setRunnerPhoto(state.settings.runnerPhotoIndex - 1);
+    });
+
+    $('runnerNextBtn').addEventListener('click', function () {
+      setRunnerPhoto(state.settings.runnerPhotoIndex + 1);
+    });
+
+    $('runnerRandomBtn').addEventListener('click', function () {
+      var total = (DATA.RUNNER_PHOTOS || []).length;
+      if (total <= 1) return;
+      var next = state.settings.runnerPhotoIndex;
+      while (next === state.settings.runnerPhotoIndex) {
+        next = Math.floor(Math.random() * total);
+      }
+      setRunnerPhoto(next);
+    });
+
+    function previewRunnerStep() {
+      if (runStatus === 'running') return;
+      currentFoot = currentFoot === 'left' ? 'right' : 'left';
+      triggerRunnerStep(currentFoot, true);
+      updateVisualCue(0, currentFoot);
+    }
+
+    $('runnerTapArea').addEventListener('click', previewRunnerStep);
+    $('runnerTapArea').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        previewRunnerStep();
+      }
+    });
+
     // BPM step buttons & slider
     document.querySelectorAll('[data-bpm-delta]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1650,6 +1953,7 @@
   function initUI() {
     renderHeader();
     renderQuoteBanner();
+    renderRunnerCharacter(false);
     renderBpmControls();
     renderSoundList();
     renderBeatGroupControls();

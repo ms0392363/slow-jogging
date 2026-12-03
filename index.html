@@ -15,11 +15,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css" />
-  <script defer src="./js/data.js"></script>
-  <script defer src="./js/storage.js"></script>
-  <script defer src="./js/audio.js"></script>
-  <script defer src="./js/app.js"></script>
+  <link rel="stylesheet" href="./css/style.css?v=20261203" />
+  <script defer src="./js/data.js?v=20261203"></script>
+  <script defer src="./js/storage.js?v=20261203"></script>
+  <script defer src="./js/audio.js?v=20261203"></script>
+  <script defer src="./js/app.js?v=20261203"></script>
 </head>
 <body>
   <header class="app-header">
@@ -73,13 +73,85 @@
               <span class="wake-chip" id="wakeLockChip">☀️ 螢幕防休眠待命</span>
             </div>
 
-            <div class="orb-stage">
-              <div class="rhythm-orb" id="rhythmOrb">
-                <div class="bpm-number" id="bpmDisplay">180</div>
-                <div class="bpm-unit">BPM 步頻</div>
-                <div class="visual-cue-pill" id="visualCuePill">左腳 👣</div>
+            <div class="runner-stage-wrap">
+              <div class="runner-stage" id="runnerStage" data-style="real" data-foot="left" data-tempo="classic">
+                <div class="stage-aura" aria-hidden="true"></div>
+                <div class="stage-particles" id="stageParticles" aria-hidden="true"></div>
+
+                <div class="stage-hud-top">
+                  <div class="stage-bpm-badge" id="stageBpmBadge">
+                    <div class="stage-bpm-main">
+                      <span class="bpm-number" id="bpmDisplay">180</span>
+                      <span class="bpm-unit">BPM</span>
+                    </div>
+                    <span class="bpm-zone-chip" id="bpmZoneChip">🌸 微笑超慢跑</span>
+                  </div>
+                  <div class="visual-cue-pill" id="visualCuePill">左腳 👣</div>
+                </div>
+
+                <div class="runner-viewport" id="runnerTapArea" role="button" tabindex="0" title="點一下試跑一步" aria-label="女友超慢跑動畫舞台，點擊可預覽跨步">
+                  <div class="pink-mat-wrap" aria-hidden="true">
+                    <svg class="pink-mat-svg" viewBox="0 0 360 118" preserveAspectRatio="xMidYMid meet">
+                      <defs>
+                        <linearGradient id="matTopGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stop-color="#FFDCE9"/>
+                          <stop offset="55%" stop-color="#FFB1CE"/>
+                          <stop offset="100%" stop-color="#F682AE"/>
+                        </linearGradient>
+                        <linearGradient id="matSideGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" stop-color="#CE5180"/>
+                          <stop offset="50%" stop-color="#E46B98"/>
+                          <stop offset="100%" stop-color="#C94B7A"/>
+                        </linearGradient>
+                        <radialGradient id="matShadowGrad" cx="50%" cy="50%" r="50%">
+                          <stop offset="0%" stop-color="rgba(180, 62, 108, 0.30)"/>
+                          <stop offset="70%" stop-color="rgba(180, 62, 108, 0.12)"/>
+                          <stop offset="100%" stop-color="rgba(180, 62, 108, 0)"/>
+                        </radialGradient>
+                        <pattern id="matAntiSlip" width="16" height="10" patternUnits="userSpaceOnUse">
+                          <circle cx="4" cy="4" r="1.15" fill="rgba(255, 255, 255, 0.42)"/>
+                          <circle cx="12" cy="8" r="1.15" fill="rgba(220, 82, 134, 0.20)"/>
+                        </pattern>
+                      </defs>
+                      <ellipse cx="180" cy="86" rx="164" ry="26" fill="url(#matShadowGrad)"/>
+                      <path d="M22,64 C22,38 92,26 180,26 C268,26 338,38 338,64 L338,76 C338,98 268,108 180,108 C92,108 22,98 22,76 Z" fill="url(#matSideGrad)"/>
+                      <ellipse cx="180" cy="60" rx="158" ry="38" fill="url(#matTopGrad)" stroke="#FFF2F7" stroke-width="2.5"/>
+                      <ellipse cx="180" cy="60" rx="142" ry="31" fill="url(#matAntiSlip)" stroke="rgba(255,255,255,0.65)" stroke-width="1.3" stroke-dasharray="5 4"/>
+                      <ellipse cx="148" cy="63" rx="22" ry="9" fill="rgba(255, 255, 255, 0.30)" stroke="rgba(232, 116, 154, 0.32)" stroke-width="1"/>
+                      <ellipse cx="212" cy="63" rx="22" ry="9" fill="rgba(255, 255, 255, 0.30)" stroke="rgba(232, 116, 154, 0.32)" stroke-width="1"/>
+                      <text x="180" y="90" text-anchor="middle" font-size="8.5" font-weight="700" fill="rgba(255,255,255,0.92)" letter-spacing="1.2">♥ SLOW JOGGING MAT ♥</text>
+                    </svg>
+                    <div class="runner-shadow" id="runnerShadow"></div>
+                    <div class="mat-ripple mat-ripple-left" id="matRippleLeft"></div>
+                    <div class="mat-ripple mat-ripple-right" id="matRippleRight"></div>
+                  </div>
+
+                  <div class="runner-body" id="runnerBody">
+                    <img id="runnerImgLeft" class="runner-frame is-active" src="./assets/runners/real/p01_left.png" alt="超慢跑左腳動畫" draggable="false" />
+                    <img id="runnerImgRight" class="runner-frame" src="./assets/runners/real/p01_right.png" alt="超慢跑右腳動畫" draggable="false" />
+                  </div>
+                </div>
               </div>
+
               <div class="beat-dots" id="beatDots" aria-label="節拍指示燈"></div>
+
+              <div class="runner-switcher-bar" aria-label="切換照片與風格">
+                <div class="runner-switcher-top">
+                  <div class="style-toggle-group" id="runnerStyleToggle" role="group" aria-label="動畫風格切換">
+                    <button type="button" class="style-toggle-btn active" data-style="real">📷 原汁原味</button>
+                  </div>
+                  <div class="runner-switcher-meta">
+                    <span class="runner-photo-counter" id="runnerPhotoCounter">1 / 4</span>
+                    <button type="button" class="runner-mini-btn" id="runnerRandomBtn" title="隨機換一張">🔀 隨機</button>
+                  </div>
+                </div>
+
+                <div class="runner-thumb-row">
+                  <button type="button" class="runner-nav-btn" id="runnerPrevBtn" aria-label="上一張照片" title="上一張">‹</button>
+                  <div class="runner-thumb-strip" id="runnerThumbStrip" role="list" aria-label="女友照片選擇"></div>
+                  <button type="button" class="runner-nav-btn" id="runnerNextBtn" aria-label="下一張照片" title="下一張">›</button>
+                </div>
+              </div>
             </div>
 
             <div class="bpm-adjust-row">

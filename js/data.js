@@ -312,6 +312,49 @@
       }
     ],
 
+    RUNNER_STYLES: [
+      { id: 'real', label: '原汁原味', icon: '📷' }
+    ],
+
+    RUNNER_PHOTOS: [
+      {
+        id: 'p01',
+        name: '照片 1',
+        real: {
+          left: './assets/runners/real/p01_left.png',
+          right: './assets/runners/real/p01_right.png',
+          thumb: './assets/runners/thumbs/p01_real.png'
+        }
+      },
+      {
+        id: 'p02',
+        name: '照片 2',
+        real: {
+          left: './assets/runners/real/p02_left.png',
+          right: './assets/runners/real/p02_right.png',
+          thumb: './assets/runners/thumbs/p02_real.png'
+        }
+      },
+      {
+        id: 'p04',
+        name: '照片 3',
+        real: {
+          left: './assets/runners/real/p04_left.png',
+          right: './assets/runners/real/p04_right.png',
+          thumb: './assets/runners/thumbs/p04_real.png'
+        }
+      },
+      {
+        id: 'p05',
+        name: '照片 4',
+        real: {
+          left: './assets/runners/real/p05_left.png',
+          right: './assets/runners/real/p05_right.png',
+          thumb: './assets/runners/thumbs/p05_real.png'
+        }
+      }
+    ],
+
     DEFAULT_STATE: {
       version: 1,
       settings: {
@@ -323,6 +366,8 @@
         wakeLockEnabled: true,
         showQuotes: true,
         visualCueMode: 'foot', // 'foot' | 'breath' | 'none'
+        runnerPhotoIndex: 0,
+        runnerStyle: 'real', // 'real' | 'ghibli'
         customBannerQuotes: [],
         customCompletionQuote: ''
       },

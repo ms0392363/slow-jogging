@@ -46,6 +46,17 @@
       base.settings.weeklyGoalRuns = clamp(base.settings.weeklyGoalRuns, 1, 7);
       base.settings.weightKg = clamp(base.settings.weightKg, 30, 150);
       base.settings.age = clamp(base.settings.age, 15, 85);
+      base.settings.runnerPhotoIndex = clamp(
+        base.settings.runnerPhotoIndex,
+        0,
+        Math.max(0, DATA.RUNNER_PHOTOS.length - 1)
+      );
+      var validStyle = (DATA.RUNNER_STYLES || []).some(function (s) {
+        return s.id === base.settings.runnerStyle;
+      });
+      base.settings.runnerStyle = validStyle
+        ? base.settings.runnerStyle
+        : (DATA.RUNNER_STYLES && DATA.RUNNER_STYLES[0] ? DATA.RUNNER_STYLES[0].id : 'real');
       if (!Array.isArray(base.settings.customBannerQuotes)) {
         base.settings.customBannerQuotes = [];
       }
