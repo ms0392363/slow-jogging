@@ -28,6 +28,12 @@
 
   // Wake Lock state
   var wakeLockSentinel = null;
+  var wakeLockRetryTimer = null;
+  var wakeLockRetryCount = 0;
+
+  // Audio recovery status
+  var audioEngineStatus = 'idle';
+  var audioRecoveryToastShown = false;
 
   // Completion modal state
   var pendingRunSummary = null;
@@ -115,19 +121,50 @@
     }
   }
 
+  function clearWakeLockRetryTimer() {
+    if (wakeLockRetryTimer) {
+      global.clearTimeout(wakeLockRetryTimer);
+      wakeLockRetryTimer = null;
+    }
+  }
+
   function requestWakeLock() {
+    clearWakeLockRetryTimer();
     if (!state.settings.wakeLockEnabled || !('wakeLock' in navigator)) {
       updateWakeLockChip(false);
+      return;
+    }
+    if (wakeLockSentinel && !wakeLockSentinel.released) {
+      updateWakeLockChip(true);
       return;
     }
     navigator.wakeLock
       .request('screen')
       .then(function (sentinel) {
         wakeLockSentinel = sentinel;
+        wakeLockRetryCount = 0;
         updateWakeLockChip(true);
         sentinel.addEventListener('release', function () {
-          wakeLockSentinel = null;
+          if (wakeLockSentinel === sentinel) {
+            wakeLockSentinel = null;
+          }
           updateWakeLockChip(false);
+          // Re-acquire Wake Lock automatically if OS released it mid-run while visible
+          if (
+            runStatus === 'running' &&
+            state.settings.wakeLockEnabled &&
+            document.visibilityState === 'visible' &&
+            wakeLockRetryCount < 6
+          ) {
+            wakeLockRetryCount += 1;
+            clearWakeLockRetryTimer();
+            wakeLockRetryTimer = global.setTimeout(function () {
+              wakeLockRetryTimer = null;
+              if (runStatus === 'running' && document.visibilityState === 'visible') {
+                requestWakeLock();
+              }
+            }, 1500);
+          }
         });
       })
       .catch(function () {
@@ -136,9 +173,12 @@
   }
 
   function releaseWakeLock() {
+    clearWakeLockRetryTimer();
+    wakeLockRetryCount = 0;
     if (wakeLockSentinel) {
-      wakeLockSentinel.release().catch(function () {});
+      var s = wakeLockSentinel;
       wakeLockSentinel = null;
+      s.release().catch(function () {});
     }
     updateWakeLockChip(false);
   }
@@ -396,24 +436,21 @@
       imgRight.classList.toggle('is-active', foot === 'right');
     }
 
-    if (body) {
-      body.classList.remove('step-left', 'step-right');
-      void body.offsetWidth;
-      body.classList.add(foot === 'left' ? 'step-left' : 'step-right');
+    // Batch all class removals before a single layout flush (cuts 4 reflows/beat down to 1)
+    if (body) body.classList.remove('step-left', 'step-right');
+    if (shadow) shadow.classList.remove('step-left', 'step-right');
+    if (ripple) ripple.classList.remove('ripple-active');
+    if (badge) badge.classList.remove('beat-pulse', 'beat-accent');
+
+    if (stage) {
+      void stage.offsetWidth;
     }
-    if (shadow) {
-      shadow.classList.remove('step-left', 'step-right');
-      void shadow.offsetWidth;
-      shadow.classList.add(foot === 'left' ? 'step-left' : 'step-right');
-    }
-    if (ripple) {
-      ripple.classList.remove('ripple-active');
-      void ripple.offsetWidth;
-      ripple.classList.add('ripple-active');
-    }
+
+    var stepClass = foot === 'left' ? 'step-left' : 'step-right';
+    if (body) body.classList.add(stepClass);
+    if (shadow) shadow.classList.add(stepClass);
+    if (ripple) ripple.classList.add('ripple-active');
     if (badge) {
-      badge.classList.remove('beat-pulse', 'beat-accent');
-      void badge.offsetWidth;
       badge.classList.add(isAccent ? 'beat-accent' : 'beat-pulse');
       if (badgePulseTimeoutId) global.clearTimeout(badgePulseTimeoutId);
       badgePulseTimeoutId = global.setTimeout(function () {
@@ -485,6 +522,9 @@
     state.metronome.bpm = clamped;
     AudioEngine.setBpm(clamped);
     renderBpmControls();
+    if (runStatus === 'running') {
+      syncMediaSessionMetadata();
+    }
     if (!fromSegment) {
       persistState();
     }
@@ -779,6 +819,38 @@
     $('caloriesDisplay').textContent = estimateCalories(elapsedSec);
   }
 
+  function syncMediaSessionMetadata() {
+    var nick = state.settings.nickname || '寶貝老婆';
+    var artworkUrl = '';
+    try {
+      var photos = DATA.RUNNER_PHOTOS || [];
+      var idx = Storage.clamp(state.settings.runnerPhotoIndex, 0, Math.max(0, photos.length - 1));
+      var thumbRel = photos[idx] && photos[idx].real && photos[idx].real.thumb;
+      if (thumbRel && global.location && global.location.href) {
+        artworkUrl = new URL(thumbRel, global.location.href).href;
+      }
+    } catch (e) {}
+    AudioEngine.updateMediaMetadata({
+      title: nick + '專屬超慢跑・' + state.metronome.bpm + ' BPM',
+      artist: '微笑超慢跑節拍器',
+      artworkUrl: artworkUrl
+    });
+  }
+
+  function handleAudioStatusChange(status) {
+    audioEngineStatus = status;
+    if (status === 'running' || status === 'idle') {
+      audioRecoveryToastShown = false;
+    }
+    if (runStatus === 'running') {
+      updateRunControlsUI();
+      if (status === 'needs_gesture' && !audioRecoveryToastShown) {
+        audioRecoveryToastShown = true;
+        showToast('🔇 音訊被系統暫停，輕點畫面任意處即可恢復節拍聲音', 5000);
+      }
+    }
+  }
+
   function updateRunControlsUI() {
     var playBtn = $('togglePlayBtn');
     var finishBtn = $('finishRunBtn');
@@ -787,7 +859,13 @@
     if (runStatus === 'running') {
       playBtn.innerHTML = '⏸ 暫停一下';
       finishBtn.classList.remove('hidden');
-      chip.textContent = '🏃‍♀️ 超慢跑節奏進行中';
+      if (audioEngineStatus === 'needs_gesture') {
+        chip.textContent = '🔇 系統暫停音訊，點一下畫面恢復';
+      } else if (audioEngineStatus === 'recovering') {
+        chip.textContent = '🔄 正在自動恢復節拍聲音…';
+      } else {
+        chip.textContent = '🏃‍♀️ 超慢跑節奏進行中';
+      }
       chip.classList.add('running');
     } else if (runStatus === 'paused') {
       playBtn.innerHTML = '▶ 繼續超慢跑';
@@ -808,11 +886,12 @@
     bpmSampleCount += 1;
 
     currentFoot = currentFoot === 'left' ? 'right' : 'left';
-    renderBeatDots(beatIdx);
-    updateVisualCue(beatIdx, currentFoot);
-    triggerRunnerStep(currentFoot, isAccent && state.metronome.accentBeat1);
-
-    $('stepsDisplay').textContent = sessionSteps.toLocaleString();
+    if (!document.hidden) {
+      renderBeatDots(beatIdx);
+      updateVisualCue(beatIdx, currentFoot);
+      triggerRunnerStep(currentFoot, isAccent && state.metronome.accentBeat1);
+      $('stepsDisplay').textContent = sessionSteps.toLocaleString();
+    }
   }
 
   function tickWorkoutTimer() {
@@ -891,9 +970,12 @@
       sound: state.metronome.sound,
       accentBeat1: state.metronome.accentBeat1,
       volume: state.metronome.volume,
-      onBeat: handleBeatVisual
+      onBeat: handleBeatVisual,
+      onStatusChange: handleAudioStatusChange
     });
 
+    syncMediaSessionMetadata();
+    wakeLockRetryCount = 0;
     requestWakeLock();
     updateRunControlsUI();
     updateLiveStatsDisplay();
@@ -922,7 +1004,7 @@
   }
 
   function startWatchSyncCountdown() {
-    AudioEngine.ensureContext();
+    AudioEngine.prepareStartFromGesture();
     clearSyncTimers();
     var overlay = $('watchSyncOverlay');
     var numEl = $('syncCountNum');
@@ -1634,12 +1716,13 @@
 
     // Play / Pause / Finish
     $('togglePlayBtn').addEventListener('click', function () {
-      AudioEngine.ensureContext();
       if (runStatus === 'running') {
         pauseRun();
       } else if (runStatus === 'paused') {
+        AudioEngine.prepareStartFromGesture();
         startActualRun();
       } else {
+        AudioEngine.prepareStartFromGesture();
         if (state.settings.watchSyncEnabled) {
           startWatchSyncCountdown();
         } else {
@@ -1651,12 +1734,14 @@
     $('skipWatchSyncBtn').addEventListener('click', function () {
       clearSyncTimers();
       $('watchSyncOverlay').classList.add('hidden');
+      AudioEngine.prepareStartFromGesture();
       startActualRun();
     });
 
     $('cancelWatchSyncBtn').addEventListener('click', function () {
       clearSyncTimers();
       $('watchSyncOverlay').classList.add('hidden');
+      AudioEngine.cancelPreparedStart();
     });
 
     $('finishRunBtn').addEventListener('click', function () {
@@ -1919,11 +2004,28 @@
       });
     });
 
-    // Re-acquire Wake Lock if tab returns visible while running
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && runStatus === 'running') {
+    // Recover AudioContext & Wake Lock whenever page returns to foreground or gains focus
+    function handleForegroundReturn() {
+      if (runStatus === 'running') {
+        AudioEngine.ensureRunning(false);
         requestWakeLock();
+        tickWorkoutTimer();
+        renderBeatDots(-1);
       }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        handleForegroundReturn();
+      }
+    });
+
+    global.addEventListener('pageshow', function () {
+      handleForegroundReturn();
+    });
+
+    global.addEventListener('focus', function () {
+      handleForegroundReturn();
     });
 
     // Desktop keyboard shortcuts
@@ -1974,6 +2076,26 @@
     AudioEngine.setBpm(state.metronome.bpm);
     AudioEngine.setBeatsPerGroup(state.metronome.beatsPerGroup);
     AudioEngine.setAccentBeat1(state.metronome.accentBeat1);
+    AudioEngine.setOnStatusChange(handleAudioStatusChange);
+    AudioEngine.setMediaSessionHandlers({
+      onPlay: function () {
+        if (runStatus === 'paused') {
+          startActualRun();
+        } else if (runStatus === 'running') {
+          AudioEngine.ensureRunning(true);
+        }
+      },
+      onPause: function () {
+        if (runStatus === 'running') {
+          pauseRun();
+        }
+      },
+      onStop: function () {
+        if (runStatus === 'running') {
+          pauseRun();
+        }
+      }
+    });
 
     bindEvents();
     initUI();
