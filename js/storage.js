@@ -4,6 +4,9 @@
   var SlowJog = (global.SlowJog = global.SlowJog || {});
   var DATA = SlowJog.DATA;
 
+  var ACTIVE_SESSION_KEY = DATA.STORAGE_KEY + '_active_session';
+  var PENDING_SYNC_KEY = DATA.STORAGE_KEY + '_pending_sync';
+
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
@@ -32,6 +35,17 @@
     return Math.min(max, Math.max(min, n));
   }
 
+  function normalizeDeletedMap(rawMap) {
+    var out = {};
+    if (!rawMap || typeof rawMap !== 'object') return out;
+    Object.keys(rawMap).forEach(function (k) {
+      if (k && rawMap[k]) {
+        out[String(k)] = String(rawMap[k]);
+      }
+    });
+    return out;
+  }
+
   function hydrateState(raw) {
     var base = clone(DATA.DEFAULT_STATE);
     base.presets = clone(DATA.DEFAULT_PRESETS);
@@ -40,7 +54,14 @@
       return base;
     }
 
+    base.version = Math.max(2, Number(raw.version) || 2);
+    base.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : '';
+    base.settingsUpdatedAt = typeof raw.settingsUpdatedAt === 'string' ? raw.settingsUpdatedAt : '';
+    base.metronomeUpdatedAt = typeof raw.metronomeUpdatedAt === 'string' ? raw.metronomeUpdatedAt : '';
+    base.presetsUpdatedAt = typeof raw.presetsUpdatedAt === 'string' ? raw.presetsUpdatedAt : '';
+
     if (raw.settings && typeof raw.settings === 'object') {
+      var rawCloud = raw.settings.cloudSync;
       Object.assign(base.settings, raw.settings);
       base.settings.nickname = String(base.settings.nickname || '寶貝老婆').trim() || '寶貝老婆';
       base.settings.weeklyGoalRuns = clamp(base.settings.weeklyGoalRuns, 1, 7);
@@ -60,6 +81,19 @@
       if (!Array.isArray(base.settings.customBannerQuotes)) {
         base.settings.customBannerQuotes = [];
       }
+      base.settings.cloudSync = Object.assign(
+        {
+          workerUrl: '',
+          token: '',
+          autoSync: true,
+          lastSyncAt: ''
+        },
+        rawCloud && typeof rawCloud === 'object' ? rawCloud : {}
+      );
+      base.settings.cloudSync.workerUrl = String(base.settings.cloudSync.workerUrl || '').trim().replace(/\/+$/, '');
+      base.settings.cloudSync.token = String(base.settings.cloudSync.token || '').trim();
+      base.settings.cloudSync.autoSync = base.settings.cloudSync.autoSync !== false;
+      base.settings.cloudSync.lastSyncAt = String(base.settings.cloudSync.lastSyncAt || '');
     }
 
     if (raw.metronome && typeof raw.metronome === 'object') {
@@ -67,7 +101,8 @@
       Object.assign(base.metronome, raw.metronome);
       base.metronome.bpm = clamp(base.metronome.bpm, 100, 200);
       base.metronome.beatsPerGroup = clamp(base.metronome.beatsPerGroup, 2, 4);
-      base.metronome.volume = clamp(base.metronome.volume, 0, 1);
+      var rawVol = raw.metronome.volume;
+      base.metronome.volume = clamp(rawVol != null && rawVol !== '' ? rawVol : 0.85, 0, 1);
       base.metronome.countdownMinutes = clamp(base.metronome.countdownMinutes, 1, 120);
       if (seg && typeof seg === 'object') {
         Object.assign(base.metronome.segmentConfig, seg);
@@ -83,17 +118,111 @@
     if (Array.isArray(raw.presets) && raw.presets.length > 0) {
       base.presets = raw.presets;
     }
+
     if (Array.isArray(raw.records)) {
-      base.records = raw.records;
+      base.records = raw.records
+        .filter(function (rec) {
+          return rec && typeof rec === 'object';
+        })
+        .map(function (rec, idx) {
+          var copy = clone(rec);
+          if (!copy.id) {
+            copy.id = 'run_legacy_' + idx + '_' + (copy.createdAt || Date.now());
+          }
+          if (!copy.createdAt) {
+            copy.createdAt = new Date().toISOString();
+          }
+          if (!copy.updatedAt) {
+            copy.updatedAt = copy.createdAt;
+          }
+          if (!copy.dateKey) {
+            copy.dateKey = formatLocalDateKey(copy.createdAt);
+          }
+          copy.durationSeconds = Math.max(1, Math.round(Number(copy.durationSeconds) || 0));
+          copy.steps = Math.max(0, Math.round(Number(copy.steps) || 0));
+          copy.avgBpm = clamp(copy.avgBpm || 180, 100, 200);
+          copy.estimatedCalories = Math.max(0, Math.round(Number(copy.estimatedCalories) || 0));
+          copy.watchCalories = copy.watchCalories ? Math.max(0, Math.round(Number(copy.watchCalories))) : null;
+          copy.watchHr = copy.watchHr ? clamp(Math.round(Number(copy.watchHr)), 40, 220) : null;
+          copy.watchDistance = copy.watchDistance ? Math.max(0, Math.round(Number(copy.watchDistance) * 100) / 100) : null;
+          copy.hasWatchData = Boolean(copy.watchCalories || copy.watchHr || copy.watchDistance);
+          return copy;
+        });
     }
+
     if (Array.isArray(raw.customRewards)) {
-      base.customRewards = raw.customRewards;
+      base.customRewards = raw.customRewards
+        .filter(function (c) {
+          return c && typeof c === 'object' && c.title;
+        })
+        .map(function (c, idx) {
+          var copy = clone(c);
+          if (!copy.id) copy.id = 'custom_m_legacy_' + idx;
+          if (!copy.createdAt) copy.createdAt = '2026-01-01T00:00:00.000Z';
+          if (!copy.updatedAt) copy.updatedAt = copy.createdAt;
+          return copy;
+        });
     }
+
     if (Array.isArray(raw.redeemedRewards)) {
-      base.redeemedRewards = raw.redeemedRewards;
+      base.redeemedRewards = raw.redeemedRewards
+        .filter(function (r) {
+          return r && typeof r === 'object';
+        })
+        .map(function (r, idx) {
+          var copy = clone(r);
+          if (!copy.id) copy.id = 'red_legacy_' + idx + '_' + (copy.redeemedAt || Date.now());
+          if (!copy.updatedAt) copy.updatedAt = copy.redeemedAt || new Date().toISOString();
+          return copy;
+        });
+    }
+
+    if (raw.deletedIds && typeof raw.deletedIds === 'object') {
+      base.deletedIds = {
+        records: normalizeDeletedMap(raw.deletedIds.records),
+        customRewards: normalizeDeletedMap(raw.deletedIds.customRewards),
+        redeemedRewards: normalizeDeletedMap(raw.deletedIds.redeemedRewards)
+      };
     }
 
     return base;
+  }
+
+  function touchState(state, scope) {
+    if (!state || typeof state !== 'object') return;
+    var nowIso = new Date().toISOString();
+    state.updatedAt = nowIso;
+    if (scope === 'settings' || scope === 'all') {
+      state.settingsUpdatedAt = nowIso;
+    }
+    if (scope === 'metronome' || scope === 'all') {
+      state.metronomeUpdatedAt = nowIso;
+    }
+    if (scope === 'presets' || scope === 'all') {
+      state.presetsUpdatedAt = nowIso;
+    }
+  }
+
+  function markDeleted(state, bucket, id, existingItem) {
+    if (!state || !bucket || !id) return;
+    if (!state.deletedIds || typeof state.deletedIds !== 'object') {
+      state.deletedIds = { records: {}, customRewards: {}, redeemedRewards: {} };
+    }
+    if (!state.deletedIds[bucket] || typeof state.deletedIds[bucket] !== 'object') {
+      state.deletedIds[bucket] = {};
+    }
+    var itemMs = 0;
+    if (existingItem && typeof existingItem === 'object') {
+      var ts = existingItem.updatedAt || existingItem.createdAt || existingItem.redeemedAt;
+      if (ts) {
+        var parsed = Date.parse(String(ts));
+        if (!isNaN(parsed)) itemMs = parsed;
+      }
+    }
+    var delMs = Math.max(Date.now(), itemMs + 1000);
+    var delIso = new Date(delMs).toISOString();
+    state.deletedIds[bucket][String(id)] = delIso;
+    state.updatedAt = new Date().toISOString();
   }
 
   function load() {
@@ -110,6 +239,57 @@
     try {
       global.localStorage.setItem(DATA.STORAGE_KEY, JSON.stringify(state));
       return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function saveActiveSession(session) {
+    try {
+      global.localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(session));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function loadActiveSession() {
+    try {
+      var text = global.localStorage.getItem(ACTIVE_SESSION_KEY);
+      if (!text) return null;
+      var parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (!parsed.elapsedMs || parsed.elapsedMs < 5000) return null;
+      // Ignore stale sessions older than 18 hours
+      if (parsed.savedAt && Date.now() - Number(parsed.savedAt) > 18 * 3600 * 1000) {
+        clearActiveSession();
+        return null;
+      }
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearActiveSession() {
+    try {
+      global.localStorage.removeItem(ACTIVE_SESSION_KEY);
+    } catch (e) {}
+  }
+
+  function setPendingSync(flag) {
+    try {
+      if (flag) {
+        global.localStorage.setItem(PENDING_SYNC_KEY, '1');
+      } else {
+        global.localStorage.removeItem(PENDING_SYNC_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function hasPendingSync() {
+    try {
+      return global.localStorage.getItem(PENDING_SYNC_KEY) === '1';
     } catch (e) {
       return false;
     }
@@ -168,6 +348,7 @@
     var totalSteps = 0;
     var totalCalories = 0;
     var dateSet = {};
+    var dateCountMap = {};
 
     records.forEach(function (rec) {
       totalSeconds += Number(rec.durationSeconds) || 0;
@@ -175,6 +356,7 @@
       totalCalories += Number(rec.watchCalories || rec.estimatedCalories) || 0;
       if (rec.dateKey) {
         dateSet[rec.dateKey] = true;
+        dateCountMap[rec.dateKey] = (dateCountMap[rec.dateKey] || 0) + 1;
       }
     });
 
@@ -205,12 +387,12 @@
     var weekStartKey = formatLocalDateKey(weekStart);
     var weekEndKey = formatLocalDateKey(weekEnd);
     var weekRuns = 0;
-    var weekMinutes = 0;
+    var weekSeconds = 0;
 
     records.forEach(function (rec) {
       if (rec.dateKey >= weekStartKey && rec.dateKey <= weekEndKey) {
         weekRuns += 1;
-        weekMinutes += Math.round((Number(rec.durationSeconds) || 0) / 60);
+        weekSeconds += Number(rec.durationSeconds) || 0;
       }
     });
 
@@ -222,9 +404,10 @@
       totalCalories: Math.round(totalCalories),
       streak: streak,
       weekRuns: weekRuns,
-      weekMinutes: weekMinutes,
+      weekMinutes: Math.round(weekSeconds / 60),
       ranToday: Boolean(dateSet[todayKey]),
-      dateSet: dateSet
+      dateSet: dateSet,
+      dateCountMap: dateCountMap
     };
   }
 
@@ -303,7 +486,11 @@
   }
 
   function exportJson(state) {
-    return JSON.stringify(state, null, 2);
+    var copy = clone(state);
+    if (copy.settings && copy.settings.cloudSync) {
+      copy.settings.cloudSync.token = '';
+    }
+    return JSON.stringify(copy, null, 2);
   }
 
   function importJson(jsonString) {
@@ -318,6 +505,13 @@
     load: load,
     save: save,
     hydrateState: hydrateState,
+    touchState: touchState,
+    markDeleted: markDeleted,
+    saveActiveSession: saveActiveSession,
+    loadActiveSession: loadActiveSession,
+    clearActiveSession: clearActiveSession,
+    setPendingSync: setPendingSync,
+    hasPendingSync: hasPendingSync,
     formatLocalDateKey: formatLocalDateKey,
     parseLocalDateKey: parseLocalDateKey,
     clamp: clamp,

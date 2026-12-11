@@ -171,7 +171,7 @@
 
     REPEATABLE_MASSAGE: {
       everyRuns: 5,
-      title: '隨時召喚！男友專屬 15 分鐘部位任選按摩券',
+      title: '隨時召喚！老公專屬 15 分鐘部位任選按摩券',
       duration: '15 分鐘',
       area: '小腿／肩頸／背部／足底任選',
       desc: '每集滿 5 次超慢跑就自動入帳 1 張，隨時出示給老公就能立刻兌換！'
@@ -313,7 +313,8 @@
     ],
 
     RUNNER_STYLES: [
-      { id: 'real', label: '原汁原味', icon: '📷' }
+      { id: 'real', label: '原版', icon: '📷' },
+      { id: 'ghibli', label: '吉卜力', icon: '🌿' }
     ],
 
     RUNNER_PHOTOS: [
@@ -321,42 +322,66 @@
         id: 'p01',
         name: '照片 1',
         real: {
-          left: './assets/runners/real/p01_left.png',
-          right: './assets/runners/real/p01_right.png',
-          thumb: './assets/runners/thumbs/p01_real.png'
+          left: './assets/runners/real/p01_left.png?v=20261210',
+          right: './assets/runners/real/p01_right.png?v=20261210',
+          thumb: './assets/runners/thumbs/p01_real.png?v=20261210'
+        },
+        ghibli: {
+          left: './assets/runners/ghibli/p01_left.png?v=20261208b',
+          right: './assets/runners/ghibli/p01_right.png?v=20261208b',
+          thumb: './assets/runners/thumbs/p01_ghibli.png?v=20261208b'
         }
       },
       {
         id: 'p02',
         name: '照片 2',
         real: {
-          left: './assets/runners/real/p02_left.png',
-          right: './assets/runners/real/p02_right.png',
-          thumb: './assets/runners/thumbs/p02_real.png'
+          left: './assets/runners/real/p02_left.png?v=20261210',
+          right: './assets/runners/real/p02_right.png?v=20261210',
+          thumb: './assets/runners/thumbs/p02_real.png?v=20261210'
+        },
+        ghibli: {
+          left: './assets/runners/ghibli/p02_left.png?v=20261210c',
+          right: './assets/runners/ghibli/p02_right.png?v=20261208b',
+          thumb: './assets/runners/thumbs/p02_ghibli.png?v=20261208b'
         }
       },
       {
         id: 'p04',
         name: '照片 3',
         real: {
-          left: './assets/runners/real/p04_left.png',
-          right: './assets/runners/real/p04_right.png',
-          thumb: './assets/runners/thumbs/p04_real.png'
+          left: './assets/runners/real/p04_left.png?v=20261210',
+          right: './assets/runners/real/p04_right.png?v=20261210',
+          thumb: './assets/runners/thumbs/p04_real.png?v=20261210'
+        },
+        ghibli: {
+          left: './assets/runners/ghibli/p04_left.png?v=20261210c',
+          right: './assets/runners/ghibli/p04_right.png?v=20261208b',
+          thumb: './assets/runners/thumbs/p04_ghibli.png?v=20261208b'
         }
       },
       {
         id: 'p05',
         name: '照片 4',
         real: {
-          left: './assets/runners/real/p05_left.png',
-          right: './assets/runners/real/p05_right.png',
-          thumb: './assets/runners/thumbs/p05_real.png'
+          left: './assets/runners/real/p05_left.png?v=20261210',
+          right: './assets/runners/real/p05_right.png?v=20261210',
+          thumb: './assets/runners/thumbs/p05_real.png?v=20261210'
+        },
+        ghibli: {
+          left: './assets/runners/ghibli/p05_left.png?v=20261208b',
+          right: './assets/runners/ghibli/p05_right.png?v=20261208b',
+          thumb: './assets/runners/thumbs/p05_ghibli.png?v=20261208b'
         }
       }
     ],
 
     DEFAULT_STATE: {
-      version: 1,
+      version: 2,
+      updatedAt: '',
+      settingsUpdatedAt: '',
+      metronomeUpdatedAt: '',
+      presetsUpdatedAt: '',
       settings: {
         nickname: '寶貝老婆',
         weeklyGoalRuns: 4,
@@ -369,7 +394,13 @@
         runnerPhotoIndex: 0,
         runnerStyle: 'real', // 'real' | 'ghibli'
         customBannerQuotes: [],
-        customCompletionQuote: ''
+        customCompletionQuote: '',
+        cloudSync: {
+          workerUrl: '',
+          token: '',
+          autoSync: true,
+          lastSyncAt: ''
+        }
       },
       metronome: {
         bpm: 180,
@@ -392,7 +423,12 @@
       presets: [],
       records: [],
       customRewards: [],
-      redeemedRewards: []
+      redeemedRewards: [],
+      deletedIds: {
+        records: {},
+        customRewards: {},
+        redeemedRewards: {}
+      }
     }
   };
 })(window);
